@@ -16,9 +16,11 @@ export async function POST(request:Request){try{
  if(input.action==='models')return Response.json({models:await cloudModels(cloudKey())},{headers:{'Cache-Control':'no-store'}});
  if(input.action==='preview'){
   const settings=await aiSettings(),s=(await row()).payload;
-  const result=await answerQuestion({...s,...localNow()},p,String(input.question||''),cloudKey(),settings.textModel);
+  const diagnostic:unknown[]=[];let result;
+  try{result=await answerQuestion({...s,...localNow()},p,String(input.question||''),cloudKey(),settings.textModel,undefined,value=>diagnostic.push(value));}
+  catch(e){return Response.json({text:(e as Error).message,diagnostic},{headers:{'Cache-Control':'no-store'}});}
   await pool().query('INSERT INTO operational_ai_usage(employee,model,prompt_tokens,completion_tokens) VALUES($1,$2,$3,$4)',[p.employee,settings.textModel,result.usage?.prompt_tokens||0,result.usage?.completion_tokens||0]);
-  return Response.json(result,{headers:{'Cache-Control':'no-store'}});
+  return Response.json({...result,diagnostic},{headers:{'Cache-Control':'no-store'}});
  }
  const settings=settingsSchema.parse(input.settings);
  if(settings.enabled||input.action==='check')await checkTextModel(cloudKey(),settings.textModel);
