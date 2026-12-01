@@ -5,6 +5,7 @@ import {ensureTasks,pool,localNow} from './production-store';
 import {sendOnce,sendBatchOnce,sendAccessOnce,telegramAccess} from './bot';
 import {accessMessages} from './access-workflow';
 import {limited} from './production-auth';
+import {assistantMessage} from './ai-bot';
 import {accessMember,accessStatus,requestAccess,decideAccess,syncAccessMenu,openAccountMarkup,configureAccessBot,flushAccessMessages} from './observer-access';
 export async function operationalEnabled(){const e=runtime();return !!e.pool&&e.OPERATIONAL_ROLLBACK!=='true'&&(await e.pool.query('SELECT id FROM operational_state WHERE id=1')).rows.length>0;}
 export async function operationalSchedule(){
@@ -38,7 +39,11 @@ export async function operationalStart(update:any){
   if(/^\/start(?:\s|$)/.test(text)&&text!=='/start access'){
    await reply('Нажмите «ОТКРЫТЬ УЧЁТ».',openAccountMarkup());return;
   }
-  if(member){await reply('Откройте учёт: доступны разделы по вашим правам.',openAccountMarkup());return;}
+  if(member){
+   if(action==='ai:help'){await reply('Напишите вопрос в чат или отправьте голосовое сообщение до двух минут. Укажите склад и период. Например: «Переработка Дубовикова за ноябрь 2026». Для таблицы добавьте «Excel». /reset — начать новый вопрос.',openAccountMarkup());return;}
+   if(!cb&&(update.message?.voice||text&&!text.startsWith('/')||/^\/(ask|reset)(?:\s|$)/.test(text))){await assistantMessage(update);return;}
+   await reply('Откройте учёт: доступны разделы по вашим правам. Для вопросов по данным отправьте /ask.',openAccountMarkup());return;
+  }
   const status=await accessStatus(chat);
   if(status.status==='disabled'){await reply(accessMessages.disabled);return;}
   if(status.status==='pending'){await reply(accessMessages.pending);return;}
