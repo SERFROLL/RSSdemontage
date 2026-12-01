@@ -13,6 +13,7 @@ if(process.argv.includes('--catalog')){
  s.employees=owners.map((name,i)=>({id:'E'+i,name,active:true}));
  s.warehouses=entries.map(([i,pid],j)=>({id:'W'+String(j+1).padStart(3,'0'),name:owners[i]+' · '+(/^\d/.test(pid)?'ПИД'+pid:pid),owner:'E'+i,pid:/^\d/.test(pid)?pid:'',kind:'master'}));
  s.materials=['МКСБ 4х4х1,2','МКБ 4х4х1,2','МКСБпШп 4х4х1,2','МКСАБп 4х4х1,2','МКСАБпШп 4х4х1,2'].map((name,i)=>({id:['M004','M005','M007','M008','M009'][i],name,kind:'cable'}));
+ s.materials.push(...['copper','lead','aluminium'].map((id,i)=>({id,name:['Медь','Свинец','Алюминий'][i],kind:'metal'})));
  s.documents[0].assignment.warehouse='W005';s.documents[0].assignment.material='M007';
 }
 try{
@@ -21,7 +22,7 @@ try{
   const text=await load('cloudru').transcribe(process.env.CLOUDRU_API_KEY,'openai/whisper-large-v3',new Blob([audio],{type:'audio/wav'}));
   assert.match(text,/кабел|ноябр/i);console.log(JSON.stringify({voice:true,recognized:text}));
  }
- const r=await load('ai-assistant').answerQuestion(s,{employee:process.argv.includes('--catalog')?'E3':'test',admin:true},'Сколько кабеля переработал Дубовиков за ноябрь 2026 и сколько меди получено? Дай Excel.',process.env.CLOUDRU_API_KEY,'ai-sage/GigaChat3-10B-A1.8B',undefined,value=>console.log(JSON.stringify({diagnostic:value})));
+ const r=await load('ai-assistant').answerQuestion(s,{employee:process.argv.includes('--catalog')?'E3':'test',admin:true},'Сколько кабеля переработал Дубовиков за ноябрь 2026 и сколько меди, свинца и алюминия получено? Дай Excel.',process.env.CLOUDRU_API_KEY,'ai-sage/GigaChat3-10B-A1.8B',undefined,value=>console.log(JSON.stringify({diagnostic:value})));
  assert.equal(r.query?.kind,'work');assert.equal(r.query.work,'strip');assert.equal(r.query.from,'2026-11-01');assert.equal(r.query.to,'2026-11-30');assert.equal(r.rows[0].value,10);assert.equal(r.rows[1].value,2);assert.equal(r.evidence[0].id,'test-document');
  console.log(JSON.stringify({ok:true,scenario:'Cloud.ru live request + synthetic processing + document evidence',query:r.query,usage:r.usage}));
 }catch(e){console.error('Live Cloud.ru check failed:',e.name,String(e.message).replaceAll(process.env.CLOUDRU_API_KEY||'__absent__','[redacted]').slice(0,600));process.exitCode=1;}

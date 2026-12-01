@@ -33,7 +33,16 @@ test('Observers get totals without document details; disabled employees get noth
 test('Provider errors do not expose secrets; model tool cannot select unauthorized warehouse',async()=>{
  const old=globalThis.fetch;const {cloudRequest}=load('cloudru'),{answerQuestion}=load('ai-assistant');
  try{globalThis.fetch=async()=>{throw Error('secret-token')};await assert.rejects(cloudRequest('secret-token','/chat/completions',{}),e=>!e.message.includes('secret-token'));
- globalThis.fetch=async()=>Response.json({choices:[{message:{tool_calls:[{function:{name:'read_accounting_report',arguments:JSON.stringify({...query,warehouses:['wb']})}}]}}]});
+ globalThis.fetch=async()=>Response.json({choices:[{message:{tool_calls:[{function:{name:'read_accounting_report',arguments:JSON.stringify({report:'strip',from:query.from,to:query.to,warehouses:['wb'],materials:[],excel:false})}}]}}]});
  await assert.rejects(answerQuestion(base,p,'Чужой склад','key','model'),/доступный склад/);
+ }finally{globalThis.fetch=old;}
+});
+test('Single report type determines work; output metals do not filter out input cable',async()=>{
+ const old=globalThis.fetch;
+ try{
+  globalThis.fetch=async()=>Response.json({choices:[{message:{tool_calls:[{function:{name:'read_accounting_report',arguments:JSON.stringify({report:'strip',from:query.from,to:query.to,warehouses:['wa'],materials:['copper']})}}]}}]});
+  const s={...base,materials:[...base.materials,{id:'copper',name:'Медь',kind:'metal'}],documents:[work('1','wa',[v(10)])]};
+  const r=await load('ai-assistant').answerQuestion(s,p,'Переработка и медь','key','model');
+  assert.equal(r.query.work,'strip');assert.deepEqual(r.query.materials,[]);assert.equal(r.rows[0].value,10);assert.equal(r.rows[1].value,2);
  }finally{globalThis.fetch=old;}
 });
